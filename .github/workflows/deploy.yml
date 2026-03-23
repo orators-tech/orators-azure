@@ -38,6 +38,7 @@ jobs:
           VITE_API_URL: https://orators-api.jollytree-4e227114.uksouth.azurecontainerapps.io
         run: |
           sed -i "s|base: '/orators/'|base: '/orators-azure/'|" vite.config.js
+          sed -i 's|basename="/orators"|basename="/orators-azure"|' src/main.jsx
           npm run build
           cp dist/index.html dist/404.html
 
