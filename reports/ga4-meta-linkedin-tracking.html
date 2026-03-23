@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GA4 / Meta / LinkedIn Tracking</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1a1a1a; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .header { padding: 24px 32px; border-bottom: 1px solid #333; }
+  .header h1 { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+  .header .gist { font-size: 13px; line-height: 1.6; color: #aaa; max-width: 900px; }
+  .header .gist strong { color: #e0e0e0; }
+  .header .problems { color: #ff6b6b; }
+  .diagram-container {
+    width: 100%;
+    min-height: calc(100vh - 200px);
+    padding: 24px;
+    overflow: auto;
+  }
+  .diagram-container .mermaid {
+    display: flex;
+    justify-content: center;
+  }
+  .diagram-container .mermaid svg {
+    max-width: none !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .tables { padding: 24px 32px; max-width: 1200px; }
+  .tables h2 { font-size: 16px; margin: 24px 0 12px; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 24px; }
+  th { text-align: left; padding: 8px 12px; background: #252525; border: 1px solid #333; font-weight: 600; }
+  td { padding: 8px 12px; border: 1px solid #333; vertical-align: top; }
+  tr:nth-child(even) td { background: #1f1f1f; }
+  code { background: #2a2a2a; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  .warn { color: #ff6b6b; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>GA4 / Meta / LinkedIn Tracking</h1>
+  <div class="gist">
+    <strong>Our backend</strong> fires Lead, CompleteRegistration, Schedule, Purchase &rarr; Meta + LinkedIn + GA4. All working.<br>
+    <strong>Zeroqode/Bubble</strong> fires PageView, ViewContent, Lead &rarr; Meta only. Working but overlapping.<br>
+    <span class="problems"><strong>Problems:</strong> PageView hits Meta 3x per page load (Pixel + Bubble CAPI + backend). Lead hits Meta 2x per form submit (Bubble + backend, no shared event_id). Pixel has no eventID so no dedup. Backend events lack browser context (fbc, fbp, IP, UA) because Zeroqode isn't passing it through.</span>
+  </div>
+</div>
+
+<div class="diagram-container">
+  <pre class="mermaid">
+%%{init: {'theme': 'dark', 'themeVariables': {'fontSize': '13px'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}}}%%
+flowchart TB
+    subgraph USER_ACTIONS["User Actions"]
+        A0["Browses orators.com pages"]
+        A0b["Views funnel pages&#10;/guestlist, /application, /guestlist?mode=*"]
+        A1["Visits orators.com/guestlist&#10;Submits form"]
+        A2["GL status → Approved&#10;OR application approved"]
+        A3["Books meeting via&#10;orators.com/meet-*"]
+        A4["Pays membership&#10;(Stripe → funnel_stage=active_member)"]
+    end
+
+    subgraph BUBBLE_SIDE["Bubble / Zeroqode — browser-side events"]
+        subgraph PIXEL["Meta Pixel (browser JS)"]
+            PX_PV["fbq('track', 'PageView')&#10;⚠ No eventID for dedup"]
+        end
+        subgraph BUBBLE_CAPI["Bubble API Connector → Meta CAPI"]
+            BC_PV["Send PageView Event&#10;params: fbc, fbp, UA, IP, hashed email"]
+            BC_VC["Send ViewContent Event&#10;guestlist_application_start&#10;membership_application_start&#10;+ mode-specific content names"]
+            BC_LEAD["Send Lead Event&#10;⚠ DUPLICATE — also fired by backend&#10;No shared event_id → no dedup"]
+        end
+    end
+
+    subgraph TRIGGERS["Trigger Paths — Backend"]
+        T1["POST /api/webhooks/bubble/guestlist&#10;status: pending/applied"]
+        T2a["HubSpot property change webhook&#10;funnel_stage → gl_approved&#10;subscriptionId: 5162362"]
+        T2b["POST /api/webhooks/bubble/application&#10;status: approved"]
+        T3a["HubSpot property change webhook&#10;engagements_last_meeting_booked&#10;subscriptionId: 5648014"]
+        T3b["POST /api/webhooks/hubspot/meeting-booked&#10;(dedicated endpoint)"]
+        T4["HubSpot property change webhook&#10;funnel_stage → active_member&#10;subscriptionId: 5162362"]
+    end
+
+    subgraph BACKEND["Backend: webhooks.py — all fire in parallel per event"]
+        subgraph ROW1["generate_lead"]
+            B1["send_linkedin_capi_event()&#10;generate_lead"]
+            P1["send_meta_capi_event()&#10;Lead"]
+            G1["send_ga4_event()&#10;generate_lead"]
+        end
+        subgraph ROW2["complete_registration"]
+            B2["send_linkedin_capi_event()&#10;complete_registration"]
+            P2["send_meta_capi_event()&#10;CompleteRegistration"]
+            G2["send_ga4_event()&#10;complete_registration"]
+        end
+        subgraph ROW3["meeting_booked"]
+            B3["send_linkedin_capi_event()&#10;meeting_booked"]
+            P3["send_meta_capi_event()&#10;Schedule"]
+            G3["send_ga4_meeting_event()&#10;meeting_booked"]
+        end
+        subgraph ROW4["purchase"]
+            B4["send_linkedin_capi_event()&#10;purchase"]
+            P4["send_meta_capi_event()&#10;Purchase"]
+            G4["send_ga4_meeting_event()&#10;purchase"]
+        end
+    end
+
+    subgraph LINKEDIN["LinkedIn CAPI"]
+        L1["26084250 · LEAD · Active"]
+        L2["26084258 · COMPLETE_SIGNUP · Active"]
+        L3["26084266 · SCHEDULE · Active"]
+        L4["26084274 · PURCHASE · Awaiting first event"]
+    end
+
+    subgraph META_PIXEL["Meta Pixel & Ad Account"]
+        MP["Pixel 1247795857272264&#10;act_991560786135636&#10;Match: fbc → fbp → email → phone"]
+    end
+
+    subgraph GA4_PROPERTY["GA4 Property"]
+        GP["G-3RQDMBND19&#10;Match: ga_client_id or email hash fallback"]
+    end
+
+    subgraph LI_CAMPAIGNS["LinkedIn Campaigns — all 9"]
+        C["490578014 · 481812984 · 478534764&#10;475615164 · 475496064 · 470710844&#10;470672544 · 470594994 · 465104354"]
+    end
+
+    subgraph LI_ATTRIBUTION["LinkedIn Attribution"]
+        LI_M["Post-click: 90d / Purchase: 365d&#10;View-through: 30d / Purchase: 90d&#10;SHA256 email → LinkedIn member"]
+    end
+
+    subgraph META_ATTRIBUTION["Meta Attribution"]
+        MA["Click: 7-day · View: 1-day&#10;Campaign Manager · ROAS · Lookalikes"]
+    end
+
+    subgraph GA4_REPORTING["GA4 Reporting"]
+        GR["Conversions · Attribution modeling&#10;Google Ads optimization"]
+    end
+
+    subgraph AUTH["Authentication — GCP Secret Manager"]
+        TOKEN["linkedin-access-token v3&#10;Campaign Manager CAPI token"]
+        META_TOKEN["meta-access-token&#10;System user CAPI — never expires"]
+        GA4_SECRET["ga4-api-secret + ga4-measurement-id"]
+    end
+
+    A0 --> PX_PV
+    A0 --> BC_PV
+    A0b --> BC_VC
+    A1 --> BC_LEAD
+    A1 --> T1
+    A2 --> T2a
+    A2 --> T2b
+    A3 --> T3a
+    A3 --> T3b
+    A4 --> T4
+
+    PX_PV --> MP
+    BC_PV --> MP
+    BC_VC --> MP
+    BC_LEAD --> MP
+
+    T1 --> ROW1
+    T2a --> ROW2
+    T2b --> ROW2
+    T3a --> ROW3
+    T3b --> ROW3
+    T4 --> ROW4
+
+    B1 --> L1
+    B2 --> L2
+    B3 --> L3
+    B4 --> L4
+
+    P1 --> MP
+    P2 --> MP
+    P3 --> MP
+    P4 --> MP
+
+    G1 --> GP
+    G2 --> GP
+    G3 --> GP
+    G4 --> GP
+
+    L1 --> C
+    L2 --> C
+    L3 --> C
+    L4 --> C
+    C --> LI_M
+
+    MP --> MA
+    GP --> GR
+
+    TOKEN -.-> B1 & B2 & B3 & B4
+    META_TOKEN -.-> P1 & P2 & P3 & P4
+    GA4_SECRET -.-> G1 & G2 & G3 & G4
+
+    style A0 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style A0b fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style A1 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style A2 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style A3 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style A4 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style PX_PV fill:#4a2a2a,stroke:#ff5555,color:#e0e0e0
+    style BC_PV fill:#4a2a2a,stroke:#ff5555,color:#e0e0e0
+    style BC_VC fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style BC_LEAD fill:#4a2a2a,stroke:#ff5555,color:#e0e0e0
+    style T1 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style T2a fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style T2b fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style T3a fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style T3b fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style T4 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style B1 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style B2 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style B3 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style B4 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style P1 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style P2 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style P3 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style P4 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style G1 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style G2 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style G3 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style G4 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style L1 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style L2 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style L3 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style L4 fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style MP fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style GP fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style C fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style LI_M fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style MA fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style GR fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style TOKEN fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style META_TOKEN fill:#2a2a2a,stroke:#555,color:#e0e0e0
+    style GA4_SECRET fill:#2a2a2a,stroke:#555,color:#e0e0e0
+  </pre>
+</div>
+
+<div class="tables">
+  <h2>Trigger Paths — Backend</h2>
+  <table>
+    <tr><th>Event</th><th>Primary Trigger</th><th>Secondary Trigger</th></tr>
+    <tr><td>generate_lead</td><td><code>/api/webhooks/bubble/guestlist</code></td><td>&mdash;</td></tr>
+    <tr><td>complete_registration</td><td><code>/api/webhooks/hubspot/gl-approved</code> (sub 5162362)</td><td><code>/api/webhooks/bubble/application</code> (status=approved)</td></tr>
+    <tr><td>meeting_booked</td><td>HubSpot property change <code>engagements_last_meeting_booked</code> (sub 5648014)</td><td><code>POST /api/webhooks/hubspot/meeting-booked</code></td></tr>
+    <tr><td>purchase</td><td>HubSpot property change <code>funnel_stage</code>&rarr;<code>active_member</code> (sub 5162362)</td><td>&mdash;</td></tr>
+  </table>
+
+  <h2>Bubble / Zeroqode Events (browser-side, Meta only)</h2>
+  <table>
+    <tr><th>Event</th><th>Trigger</th><th>Fires To</th><th>Owner</th></tr>
+    <tr><td>PageView</td><td>Every page load (Pixel JS)</td><td>Meta Pixel</td><td>Zeroqode</td></tr>
+    <tr><td>PageView</td><td>Every page load (API Connector)</td><td>Meta CAPI</td><td>Zeroqode</td></tr>
+    <tr><td>ViewContent</td><td>Funnel page loads (/guestlist, /application + mode params)</td><td>Meta CAPI</td><td>Zeroqode</td></tr>
+    <tr><td>Lead</td><td>Form submit button click</td><td>Meta CAPI</td><td>Zeroqode</td></tr>
+  </table>
+
+  <h2>Dedup Warnings</h2>
+  <table>
+    <tr><th>Issue</th><th>Detail</th><th>Fix</th></tr>
+    <tr><td class="warn">PageView 3x fire</td><td>Pixel (browser) + Bubble CAPI (server) + backend all send PageView to Meta. No shared event_id. Meta counts 3 events per page load.</td><td>Pick ONE source. Recommend Bubble CAPI (has browser context). Kill Pixel PageView and backend PageView.</td></tr>
+    <tr><td class="warn">Lead duplicate</td><td>Bubble fires Lead on form submit. Backend fires Lead on the same form's webhook. Different event_ids &rarr; Meta counts 2 leads per submission.</td><td>Either remove Bubble Lead (let backend handle it) OR share event_id between Bubble and backend for dedup.</td></tr>
+    <tr><td class="warn">No Pixel eventID</td><td>Pixel fires events without eventID parameter. Even if CAPI sends matching events, Meta can't deduplicate them.</td><td>Zeroqode must add eventID to all fbq('track') calls matching the CAPI event_id format.</td></tr>
+    <tr><td class="warn">Browser context gap</td><td>Backend CAPI events (Lead, CR, Schedule, Purchase) lack fbc, fbp, IP, UA. Match quality is low.</td><td>Zeroqode must pass browser context in Bubble webhook payloads to backend.</td></tr>
+  </table>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    flowchart: { useMaxWidth: false, htmlLabels: true, curve: 'basis' },
+    securityLevel: 'loose'
+  });
+</script>
+</body>
+</html>

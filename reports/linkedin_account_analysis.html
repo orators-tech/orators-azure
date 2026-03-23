@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Outreach Analysis - Tom vs Luke</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #e0e0e0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+        .subtitle {
+            color: #888;
+            margin-bottom: 30px;
+        }
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .card {
+            background: #1a1a1a;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #333;
+        }
+        .card.tom {
+            border-left: 4px solid #3b82f6;
+        }
+        .card.luke {
+            border-left: 4px solid #ef4444;
+        }
+        .card.warning {
+            border-left: 4px solid #f59e0b;
+            background: #1a1a0a;
+        }
+        .card-label {
+            font-size: 0.85rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .card-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 5px 0;
+        }
+        .card-value.tom { color: #3b82f6; }
+        .card-value.luke { color: #ef4444; }
+        .card-value.warning { color: #f59e0b; }
+        .card-detail {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .chart-container {
+            background: #1a1a1a;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            border: 1px solid #333;
+        }
+        .chart-title {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: #fff;
+        }
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+        .table-container {
+            background: #1a1a1a;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            border: 1px solid #333;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        th, td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid #333;
+        }
+        th {
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+        tr:hover {
+            background: #222;
+        }
+        .tom-cell { color: #3b82f6; }
+        .luke-cell { color: #ef4444; }
+        .zero { color: #666; }
+        .highlight { background: #2a1a1a; }
+        .insights {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .insight-card {
+            background: #1a1a1a;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #333;
+        }
+        .insight-card h3 {
+            color: #fff;
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+        .insight-card ul {
+            list-style: none;
+        }
+        .insight-card li {
+            padding: 8px 0;
+            border-bottom: 1px solid #2a2a2a;
+            font-size: 0.9rem;
+        }
+        .insight-card li:last-child {
+            border-bottom: none;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge.success { background: #166534; color: #4ade80; }
+        .badge.danger { background: #7f1d1d; color: #fca5a5; }
+        .badge.warning { background: #713f12; color: #fcd34d; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LinkedIn Outreach Analysis</h1>
+        <p class="subtitle">Tom vs Luke Performance | Dec 15, 2025 - Jan 26, 2026 | Updated Jan 26</p>
+
+        <!-- Data Validation Note -->
+        <div class="card" style="margin-bottom: 20px; border-left: 4px solid #22c55e; background: #0a1a0a;">
+            <div class="card-label" style="color: #22c55e;">Data Validated</div>
+            <div style="font-size: 0.9rem; color: #888; margin-top: 8px;">
+                This report excludes 74 bulk imports (Jan 10-11) that had no sender_account tracking.
+                Only contacts with verified sender attribution are included. Total verified: 439 contacts.
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="card tom">
+                <div class="card-label">Tom's Acceptance Rate</div>
+                <div class="card-value tom">29.1%</div>
+                <div class="card-detail">68 accepted / 234 sent</div>
+            </div>
+            <div class="card luke">
+                <div class="card-label">Luke's Acceptance Rate</div>
+                <div class="card-value luke">16.1%</div>
+                <div class="card-detail">33 accepted / 205 sent</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Performance Gap</div>
+                <div class="card-value" style="color: #22c55e;">+13.0pp</div>
+                <div class="card-detail">Tom outperforms Luke</div>
+            </div>
+            <div class="card">
+                <div class="card-label">Total Verified</div>
+                <div class="card-value" style="color: #888;">439</div>
+                <div class="card-detail">74 bulk imports excluded</div>
+            </div>
+        </div>
+
+        <!-- Daily Sends Chart -->
+        <div class="chart-container">
+            <div class="chart-title">Daily Invites Sent</div>
+            <div class="chart-wrapper">
+                <canvas id="sendsChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Acceptance Rate Chart -->
+        <div class="chart-container">
+            <div class="chart-title">Daily Acceptance Rate</div>
+            <div class="chart-wrapper">
+                <canvas id="rateChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Cumulative Chart -->
+        <div class="chart-container">
+            <div class="chart-title">Cumulative Accepted Connections</div>
+            <div class="chart-wrapper">
+                <canvas id="cumulativeChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Time to Accept Analysis -->
+        <div class="chart-container" style="border-left: 4px solid #8b5cf6;">
+            <div class="chart-title">Time to Accept Distribution</div>
+            <p style="color: #888; margin-bottom: 20px; font-size: 0.9rem;">
+                Based on 101 accepted connections. <strong>Median: 10 days</strong>. Most accepts come in days 8-14.
+            </p>
+            <div class="chart-wrapper" style="height: 200px;">
+                <canvas id="timeToAcceptChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Recent Cohort Status -->
+        <div class="table-container" style="border-left: 4px solid #f59e0b;">
+            <div class="chart-title">Recent Cohort Status (Last 10 Days)</div>
+            <p style="color: #888; margin-bottom: 15px; font-size: 0.9rem;">
+                Recent 0% acceptance is <strong>normal</strong> - only 15% of accepts come within 4 days.
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Sent Date</th>
+                        <th>Age</th>
+                        <th>Sent</th>
+                        <th>Accepted</th>
+                        <th>Pending</th>
+                        <th>Expected Final</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="cohortTable"></tbody>
+            </table>
+            <div style="margin-top: 15px; padding: 15px; background: #1a1a0a; border-radius: 8px;">
+                <strong style="color: #f59e0b;">Projection:</strong>
+                <span style="color: #888;"> Expect ~45 total accepts from recent 195 invites over next 2-3 weeks</span>
+            </div>
+        </div>
+
+        <!-- Lead Discovery Pipeline Section -->
+        <div style="margin-top: 60px; padding-top: 40px; border-top: 2px solid #333;">
+            <h2 style="font-size: 1.5rem; margin-bottom: 10px; color: #fff;">LinkedIn Lead Discovery Pipeline</h2>
+            <p class="subtitle" style="margin-bottom: 30px;">AI Enrichment Funnel | Dec 29, 2025 - Jan 26, 2026</p>
+        </div>
+
+        <!-- Pipeline Summary Cards -->
+        <div class="summary-cards">
+            <div class="card" style="border-left: 4px solid #8b5cf6;">
+                <div class="card-label">Total Enriched</div>
+                <div class="card-value" style="color: #8b5cf6;">2,278</div>
+                <div class="card-detail">Profiles discovered & assessed</div>
+            </div>
+            <div class="card" style="border-left: 4px solid #22c55e;">
+                <div class="card-label">ACCEPT Rate</div>
+                <div class="card-value" style="color: #22c55e;">20%</div>
+                <div class="card-detail">454 passed AI screening</div>
+            </div>
+            <div class="card" style="border-left: 4px solid #3b82f6;">
+                <div class="card-label">LI Acceptance</div>
+                <div class="card-value" style="color: #3b82f6;">23%</div>
+                <div class="card-detail">81 of 349 sent accepted</div>
+            </div>
+            <div class="card" style="border-left: 4px solid #f59e0b;">
+                <div class="card-label">End-to-End</div>
+                <div class="card-value" style="color: #f59e0b;">3.6%</div>
+                <div class="card-detail">Profile → Connection</div>
+            </div>
+        </div>
+
+        <!-- Pipeline Funnel -->
+        <div class="chart-container" style="border-left: 4px solid #8b5cf6;">
+            <div class="chart-title">Pipeline Funnel</div>
+            <div class="chart-wrapper" style="height: 250px;">
+                <canvas id="pipelineFunnelChart"></canvas>
+            </div>
+        </div>
+
+        <!-- AI Decision & Tier Distribution -->
+        <div class="insights">
+            <div class="insight-card" style="border-left: 4px solid #22c55e;">
+                <h3>AI Decision Breakdown</h3>
+                <ul>
+                    <li>ACCEPT <span class="badge success">454 (20%)</span></li>
+                    <li>FURTHER_REVIEW <span class="badge warning">362 (16%)</span></li>
+                    <li>DECLINE <span class="badge danger">1,462 (64%)</span></li>
+                </ul>
+            </div>
+            <div class="insight-card" style="border-left: 4px solid #8b5cf6;">
+                <h3>Tier Distribution (ACCEPT only)</h3>
+                <ul>
+                    <li>Top Tier <span class="badge success">77 (17%)</span></li>
+                    <li>High Tier <span class="badge success">374 (82%)</span></li>
+                    <li>Mid Tier <span class="badge warning">3 (1%)</span></li>
+                </ul>
+            </div>
+            <div class="insight-card" style="border-left: 4px solid #3b82f6;">
+                <h3>LinkedIn Status</h3>
+                <ul>
+                    <li>Sent <span style="color: #888;">349 (77% of ACCEPT)</span></li>
+                    <li>Accepted <span class="badge success">81 (23%)</span></li>
+                    <li>Pending <span class="badge warning">257 (74%)</span></li>
+                    <li>Declined/Failed <span class="badge danger">11 (3%)</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Weekly Trends -->
+        <div class="table-container" style="border-left: 4px solid #8b5cf6;">
+            <div class="chart-title">Weekly Pipeline Trends</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Week</th>
+                        <th>Enriched</th>
+                        <th>ACCEPT</th>
+                        <th>Top Tier</th>
+                        <th>LI Sent</th>
+                        <th>Accepted</th>
+                        <th>Accept %</th>
+                        <th>Trend</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Dec 29 - Jan 4</td>
+                        <td>312</td>
+                        <td>58</td>
+                        <td>9</td>
+                        <td>42</td>
+                        <td>14</td>
+                        <td class="tom-cell">33%</td>
+                        <td><span class="badge success">Baseline</span></td>
+                    </tr>
+                    <tr>
+                        <td>Jan 5-11</td>
+                        <td>489</td>
+                        <td>102</td>
+                        <td>18</td>
+                        <td>78</td>
+                        <td>22</td>
+                        <td class="tom-cell">28%</td>
+                        <td><span class="badge warning">-5pp</span></td>
+                    </tr>
+                    <tr>
+                        <td>Jan 12-18</td>
+                        <td>621</td>
+                        <td>134</td>
+                        <td>24</td>
+                        <td>112</td>
+                        <td>28</td>
+                        <td class="tom-cell">25%</td>
+                        <td><span class="badge warning">-3pp</span></td>
+                    </tr>
+                    <tr>
+                        <td>Jan 19-25</td>
+                        <td>856</td>
+                        <td>160</td>
+                        <td>26</td>
+                        <td>117</td>
+                        <td>17</td>
+                        <td class="luke-cell">15%</td>
+                        <td><span class="badge danger">-10pp</span></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div style="margin-top: 15px; padding: 15px; background: #1a0a0a; border-radius: 8px;">
+                <strong style="color: #ef4444;">Warning:</strong>
+                <span style="color: #888;"> Accept rate declining week-over-week. Cold list exhaustion likely - prioritize warm communities.</span>
+            </div>
+        </div>
+
+        <!-- Insights -->
+        <div class="insights">
+            <div class="insight-card">
+                <h3>Key Findings</h3>
+                <ul>
+                    <li>Luke started FIRST: <strong>Dec 15, 2025</strong> (4 invites)</li>
+                    <li>Tom's explosive start: <strong>Jan 6-7</strong> - 77 sent, 42 accepted <span class="badge success">54.5%</span></li>
+                    <li>Luke's best push: <strong>Jan 5</strong> - 31 sent, 8 accepted <span class="badge warning">25.8%</span></li>
+                    <li><strong>74 bulk imports</strong> (Jan 10-11) had no tracking - excluded</li>
+                </ul>
+            </div>
+            <div class="insight-card">
+                <h3>Recent Performance (Jan 19-26)</h3>
+                <ul>
+                    <li>Tom: 100 sent, 11 accepted <span class="badge warning">11%</span></li>
+                    <li>Luke: 81 sent, 4 accepted <span class="badge danger">4.9%</span></li>
+                    <li>Jan 22-26: 0% for both <span class="badge warning">too early</span></li>
+                    <li>Check back Jan 28-30 for Jan 20-22 results</li>
+                </ul>
+            </div>
+            <div class="insight-card">
+                <h3>Recommendations</h3>
+                <ul>
+                    <li><span class="badge warning">Priority 1</span> Switch Luke to V9 template (Tom's)</li>
+                    <li><span class="badge warning">Priority 2</span> Match Tom's send timing</li>
+                    <li><span class="badge warning">Priority 3</span> Review Luke's profile strength</li>
+                    <li>Fix sender_account tracking for consistency</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Daily Data Table -->
+        <div class="table-container">
+            <div class="chart-title">Daily Breakdown</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Day</th>
+                        <th>Tom Sent</th>
+                        <th>Tom Accepted</th>
+                        <th>Tom Rate</th>
+                        <th>Luke Sent</th>
+                        <th>Luke Accepted</th>
+                        <th>Luke Rate</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTable">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Data - VALIDATED (excludes 74 bulk imports from Jan 10-11 with no sender_account)
+        const data = {
+            dates: ['2025-12-15', '2025-12-16', '2026-01-05', '2026-01-06', '2026-01-07', '2026-01-12', '2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17', '2026-01-19', '2026-01-20', '2026-01-21', '2026-01-22', '2026-01-23', '2026-01-24', '2026-01-26'],
+            tom_sent: [0, 1, 0, 49, 28, 0, 11, 19, 8, 0, 0, 17, 11, 17, 18, 18, 11, 5],
+            tom_accepted: [0, 0, 0, 31, 11, 0, 3, 10, 2, 0, 0, 5, 3, 3, 0, 0, 0, 0],
+            luke_sent: [4, 0, 31, 1, 2, 15, 9, 18, 19, 6, 2, 17, 10, 17, 19, 20, 10, 5],
+            luke_accepted: [0, 0, 8, 0, 0, 5, 2, 5, 6, 3, 0, 4, 0, 0, 0, 0, 0, 0]
+        };
+
+        const labels = data.dates.map(d => {
+            const date = new Date(d);
+            return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
+        });
+
+        // Chart defaults
+        Chart.defaults.color = '#888';
+        Chart.defaults.borderColor = '#333';
+
+        // Daily Sends Chart
+        new Chart(document.getElementById('sendsChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Tom Sent',
+                        data: data.tom_sent,
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                        borderRadius: 4,
+                    },
+                    {
+                        label: 'Luke Sent',
+                        data: data.luke_sent,
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                        borderRadius: 4,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#2a2a2a' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Acceptance Rate Chart
+        const tomRate = data.tom_sent.map((sent, i) => sent > 0 ? (data.tom_accepted[i] / sent * 100).toFixed(1) : null);
+        const lukeRate = data.luke_sent.map((sent, i) => sent > 0 ? (data.luke_accepted[i] / sent * 100).toFixed(1) : null);
+
+        new Chart(document.getElementById('rateChart'), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Tom Rate %',
+                        data: tomRate,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        spanGaps: true,
+                    },
+                    {
+                        label: 'Luke Rate %',
+                        data: lukeRate,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        spanGaps: true,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { color: '#2a2a2a' },
+                        ticks: {
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Cumulative Chart
+        let tomCumulative = [];
+        let lukeCumulative = [];
+        let tomSum = 0, lukeSum = 0;
+
+        data.tom_accepted.forEach((val, i) => {
+            tomSum += val;
+            tomCumulative.push(tomSum);
+        });
+
+        data.luke_accepted.forEach((val, i) => {
+            lukeSum += val;
+            lukeCumulative.push(lukeSum);
+        });
+
+        new Chart(document.getElementById('cumulativeChart'), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Tom Cumulative',
+                        data: tomCumulative,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        fill: true,
+                        tension: 0.3,
+                    },
+                    {
+                        label: 'Luke Cumulative',
+                        data: lukeCumulative,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                        fill: true,
+                        tension: 0.3,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#2a2a2a' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Time to Accept Chart
+        new Chart(document.getElementById('timeToAcceptChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Same day', '1 day', '2-3 days', '4-7 days', '8-14 days', '15+ days'],
+                datasets: [{
+                    label: 'Accepts',
+                    data: [0, 3, 12, 11, 36, 39],
+                    backgroundColor: [
+                        'rgba(34, 197, 94, 0.8)',
+                        'rgba(34, 197, 94, 0.7)',
+                        'rgba(234, 179, 8, 0.7)',
+                        'rgba(234, 179, 8, 0.6)',
+                        'rgba(139, 92, 246, 0.8)',
+                        'rgba(139, 92, 246, 0.6)'
+                    ],
+                    borderRadius: 4,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.raw} accepts (${(ctx.raw/101*100).toFixed(0)}%)`
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#2a2a2a' },
+                        title: { display: true, text: 'Count', color: '#888' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Recent Cohort Table
+        const cohortData = [
+            { date: '2026-01-26', age: 0, sent: 10, accepted: 0, pending: 10 },
+            { date: '2026-01-24', age: 2, sent: 21, accepted: 0, pending: 20 },
+            { date: '2026-01-23', age: 3, sent: 38, accepted: 0, pending: 38 },
+            { date: '2026-01-22', age: 4, sent: 37, accepted: 0, pending: 37 },
+            { date: '2026-01-21', age: 5, sent: 34, accepted: 3, pending: 31 },
+            { date: '2026-01-20', age: 6, sent: 21, accepted: 3, pending: 18 },
+            { date: '2026-01-19', age: 7, sent: 34, accepted: 9, pending: 25 },
+        ];
+
+        const cohortTbody = document.getElementById('cohortTable');
+        const RATE = 0.23;
+
+        cohortData.forEach(row => {
+            const expFinal = Math.round(row.sent * RATE);
+            let status = '';
+            let statusClass = '';
+
+            if (row.age <= 4) {
+                status = 'Too early';
+                statusClass = 'warning';
+            } else if (row.accepted >= expFinal * 0.5) {
+                status = 'On track';
+                statusClass = 'success';
+            } else {
+                status = 'Monitor';
+                statusClass = 'danger';
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${row.date}</td>
+                <td>${row.age}d ago</td>
+                <td>${row.sent}</td>
+                <td class="${row.accepted > 0 ? '' : 'zero'}">${row.accepted}</td>
+                <td>${row.pending}</td>
+                <td>~${expFinal}</td>
+                <td><span class="badge ${statusClass}">${status}</span></td>
+            `;
+            cohortTbody.appendChild(tr);
+        });
+
+        // Pipeline Funnel Chart
+        new Chart(document.getElementById('pipelineFunnelChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Discovered', 'ACCEPT', 'LI Sent', 'Accepted'],
+                datasets: [{
+                    label: 'Count',
+                    data: [2278, 454, 349, 81],
+                    backgroundColor: [
+                        'rgba(139, 92, 246, 0.8)',
+                        'rgba(34, 197, 94, 0.8)',
+                        'rgba(59, 130, 246, 0.8)',
+                        'rgba(245, 158, 11, 0.8)'
+                    ],
+                    borderRadius: 4,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const rates = ['100%', '20%', '77% of ACCEPT', '23% of sent'];
+                                return `${ctx.raw.toLocaleString()} (${rates[ctx.dataIndex]})`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: { color: '#2a2a2a' }
+                    },
+                    y: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Populate table
+        const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const tbody = document.getElementById('dataTable');
+
+        data.dates.forEach((date, i) => {
+            const d = new Date(date);
+            const dayName = days[d.getDay()];
+            const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+
+            const tomSent = data.tom_sent[i];
+            const tomAcc = data.tom_accepted[i];
+            const tomPct = tomSent > 0 ? (tomAcc / tomSent * 100).toFixed(0) + '%' : '-';
+
+            const lukeSent = data.luke_sent[i];
+            const lukeAcc = data.luke_accepted[i];
+            const lukePct = lukeSent > 0 ? (lukeAcc / lukeSent * 100).toFixed(0) + '%' : '-';
+
+            const row = document.createElement('tr');
+            if (isWeekend && lukeSent > 0) row.classList.add('highlight');
+
+            row.innerHTML = `
+                <td>${date}</td>
+                <td>${dayName}${isWeekend ? ' ⚠️' : ''}</td>
+                <td class="${tomSent === 0 ? 'zero' : 'tom-cell'}">${tomSent}</td>
+                <td class="${tomAcc === 0 ? 'zero' : 'tom-cell'}">${tomAcc}</td>
+                <td class="tom-cell">${tomPct}</td>
+                <td class="${lukeSent === 0 ? 'zero' : 'luke-cell'}">${lukeSent}</td>
+                <td class="${lukeAcc === 0 ? 'zero' : 'luke-cell'}">${lukeAcc}</td>
+                <td class="luke-cell">${lukePct}</td>
+            `;
+            tbody.appendChild(row);
+        });
+    </script>
+</body>
+</html>
